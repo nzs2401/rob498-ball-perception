@@ -218,3 +218,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# detector training artefacts
+detector/runs/
+detector/torso21_*.txt
+detector/torso21_ball.yaml
+*.pt
+.DS_Store

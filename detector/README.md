@@ -61,6 +61,36 @@ python evaluate_detector.py --limit 50
 
 ![Miss rate versus ball size](results/miss_rate_vs_ball_size.png)
 
+## Fine-tuning on TORSO-21
+
+Run one command per line (zsh does not accept trailing `#` comments when pasted).
+
+```bash
+cd ~/TORSO_21_dataset
+python scripts/download_dataset.py --real --train
+cd -
+python finetune_detector.py --epochs 30 --device mps
+python evaluate_detector.py --weights runs/torso21_ball/weights/best.pt --out results_finetuned
+python compare_detectors.py
+```
+
+Training uses the 8,894 real training images (8,005 train / 889 validation); the test
+split is never seen. 30 epochs took about 2.5 hours on an Apple M5. The resulting
+weights are committed as `weights/torso21_ball_best.pt`.
+
+| Ball diameter (px) | Samples | COCO miss rate | Fine-tuned miss rate |
+|---|---:|---:|---:|
+| 10–20 | 41 | 75.61% | 7.32% |
+| 20–40 | 231 | 34.20% | 2.16% |
+| 40–80 | 313 | 33.55% | 3.51% |
+| 80+ | 326 | 39.88% | 0.92% |
+| **All** | 911 | **37.87%** | **2.41%** |
+
+Fine-tuned: mean matched centre error 1.62 px, 3 unmatched predictions on the 827
+ball-positive test images (99.7% precision on those images).
+
+![Miss rate before and after fine-tuning](results_finetuned/miss_rate_before_after.png)
+
 ## Output Files
 
 - `results/ball_detection_results.csv`: Per-ball detection outcomes and signed center/radius errors.

@@ -1,5 +1,7 @@
 # Lever Arm Analysis
 
+> **Superseded:** `integrated_sweep.py` has a geometry bug (range conversion ignores head pitch). Use `../foot_frame/` for the four-method comparison. `lever_arm.py` is still valid.
+
 Two scripts for analyzing how head-pitch error propagates to ground-plane ball position error (M2 method).
 
 ## Quick Start

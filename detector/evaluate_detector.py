@@ -112,7 +112,7 @@ def match_boxes(ground_truth, predictions):
     return matched_gt
 
 
-def evaluate(limit=None):
+def evaluate(limit=None, weights="yolov8n.pt"):
     OUTPUT.mkdir(parents=True, exist_ok=True)
 
     with open(DATASET / "annotations.yaml") as f:
@@ -134,9 +134,13 @@ def evaluate(limit=None):
     if limit is not None:
         samples = samples[:limit]
 
-    model = YOLO("yolov8n.pt")
+    model = YOLO(weights)
 
-    assert model.names[BALL_CLASS] == "sports ball"
+    # COCO weights: class 32 "sports ball". Fine-tuned weights: single class 0 "ball".
+    ball_class = 0 if len(model.names) == 1 else BALL_CLASS
+    assert "ball" in model.names[ball_class]
+
+    false_positives = 0
 
     rows = []
 
@@ -152,7 +156,7 @@ def evaluate(limit=None):
 
         result = model.predict(
             source=image,
-            classes=[BALL_CLASS],
+            classes=[ball_class],
             conf=CONF_THRESHOLD,
             imgsz=640,
             device="cpu",
@@ -162,6 +166,7 @@ def evaluate(limit=None):
         predictions = result.boxes.xyxy.cpu().numpy()
 
         matches = match_boxes(balls, predictions)
+        false_positives += len(predictions) - len(matches)
 
         for i, gt in enumerate(balls):
 
@@ -206,10 +211,15 @@ def evaluate(limit=None):
         if index % 25 == 0 or index == len(samples):
             print(f"Processed {index}/{len(samples)} images")
 
-    return pd.DataFrame(rows)
+    df = pd.DataFrame(rows)
+    tp = int(df["detected"].sum())
+    # Ball-positive images only, so this is an optimistic precision.
+    print(f"Unmatched predictions (false positives): {false_positives}")
+    print(f"Precision on ball-positive images: {100 * tp / max(tp + false_positives, 1):.1f}%")
+    return df
 
 
-def generate_results(df):
+def generate_results(df, weights="yolov8n.pt"):
     df["size_bin"] = pd.cut(
         df["diameter_px"],
         bins=SIZE_BINS,
@@ -283,7 +293,7 @@ def generate_results(df):
     fig.text(
         0.5,
         0.01,
-        "COCO pretrained | Confidence >= 0.25 | IoU >= 0.50",
+        f"{Path(weights).name} | Confidence >= 0.25 | IoU >= 0.50",
         ha="center",
         fontsize=9,
     )
@@ -311,7 +321,13 @@ if __name__ == "__main__":
         help="Limit number of images for preliminary testing",
     )
 
+    parser.add_argument("--weights", default="yolov8n.pt",
+                        help="yolov8n.pt (COCO) or fine-tuned best.pt")
+    parser.add_argument("--out", default="results",
+                        help="output folder name, e.g. results_finetuned")
     args = parser.parse_args()
 
-    df = evaluate(limit=args.limit)
-    generate_results(df)
+    OUTPUT = Path(__file__).resolve().parent / args.out
+
+    df = evaluate(limit=args.limit, weights=args.weights)
+    generate_results(df, weights=args.weights)
